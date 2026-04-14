@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MLBB Hero Stats Tracker</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: url("images/bg.jpg") no-repeat center center fixed;
+    background-size: cover;
+    color: #e9d5ff;
+    padding: 20px;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 0, 25, 0.75);
+    z-index: -1;
+}
+
+h1 {
+    text-align: center;
+    color: #c084fc;
+    text-shadow: 0 0 12px #9333ea;
+}
+
+.roleTabs {
+    position: sticky;
+    top: 0;
+    background: rgba(15, 0, 35, 0.95);
+    padding: 10px;
+    z-index: 1000;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+}
+
+.roleTabs button {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 20px;
+    background: #2e1065;
+    color: white;
+    cursor: pointer;
+}
+
+input {
+    width: 60px;
+    padding: 5px;
+    text-align: center;
+    background: #1e1b4b;
+    border: 1px solid #6b21a8;
+    color: white;
+    border-radius: 5px;
+}
+
+.topBar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+    gap: 10px;
+}
+
+#searchBar {
+    width: 220px;
+    padding: 8px;
+    border-radius: 20px;
+    border: none;
+}
+
+.topBar button {
+    padding: 6px 10px;
+    border: none;
+    border-radius: 6px;
+    background: #757C88;
+    color: white;
+    cursor: pointer;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-top: 10px;
+    font-size: 12px;
+    background: rgba(20, 0, 50, 0.6);
+    table-layout: fixed;
+}
+
+th, td {
+    border: 1px solid #4c1d95;
+    padding: 6px;
+    text-align: center;
+}
+
+th {
+    background: #3b0764;
+}
+
+.heroCell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.heroCell img {
+    width: 30px;
+    height: 30px;
+}
+
+.footerActions {
+    margin-top: 20px;
+    text-align: center;
+}
+
+.footerActions button {
+    padding: 10px;
+    margin: 5px;
+    background: linear-gradient(45deg, #7e22ce, #c084fc);
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+@media print {
+    .roleTabs, .footerActions, .topBar {
+        display: none !important;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="roleTabs">
+    <button onclick="filterRole('ALL')">ALL</button>
+    <button onclick="filterRole('ASSASSIN')">ASSASSIN</button>
+    <button onclick="filterRole('FIGHTER')">FIGHTER</button>
+    <button onclick="filterRole('MAGE')">MAGE</button>
+    <button onclick="filterRole('MARKSMAN')">MARKSMAN</button>
+    <button onclick="filterRole('TANK')">TANK</button>
+    <button onclick="filterRole('SUPPORT')">SUPPORT</button>
+</div>
+
+<h1>MLBB Hero Stats Tracker</h1>
+
+<div class="topBar">
+    <div>
+        Total Matches:
+        <input type="number" id="totalMatches" value="1" oninput="calculateAll()">
+    </div>
+
+    <input type="text" id="searchBar" placeholder="Search hero..." onkeyup="applyFilters()">
+
+    <div>
+        <button onclick="sortTable('pickRate')">Pick Rate</button>
+        <button onclick="sortTable('banRate')">Ban Rate</button>
+        <button onclick="sortTable('contestRate')">Contest Rate</button>
+        <button onclick="sortTable('winRate')">Win Rate</button>
+    </div>
+</div>
+
+<table id="heroTable">
+<thead>
+<tr>
+<th>Hero</th>
+<th>Games</th>
+<th>Picks</th>
+<th>Bans</th>
+<th>Wins</th>
+<th>Losses</th>
+<th>Pick Rate</th>
+<th>Ban Rate</th>
+<th>Contest Rate</th>
+<th>Win Rate</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<div class="footerActions">
+    <button onclick="window.print()">Save PDF</button>
+    <button onclick="exportCSV()">Save CSV</button>
+    <button onclick="exportDOC()">Save DOC</button>
+</div>
+
+<script>
+
+const heroes = ["Aamon","Akai","Aldous","Alice","Alpha","Alucard","Angela","Argus","Arlott","Atlas","Aulus","Aurora",
+"Badang","Balmond","Bane","Barats","Barls","Baxia","Beatrix","Belerick","Benedetta","Brody","Bruno",
+"Carmilla","Cecilion","Chang’e","Chip","Chou","Cici","Claude","Clint","Cyclops",
+"Diggie","Dyrroth",
+"Edith","Esmeralda","Estes","Eudora",
+"Fanny","Faramis","Floryn","Franco","Fredrinn","Freya",
+"Gatotkaca","Gloo","Gord","Granger","Grock","Guinevere","Gusion",
+"Hanabi","Hanzo","Harith","Harley","Hayabusa","Helcurt","Hilda","Hylos",
+"Irithel","Ixia",
+"Jawhead","Johnson","Joy","Julian",
+"Kadita","Kagura","Kaja","Kalea","Karina","Karrie","Khaleed","Khufra","Kimmy",
+"Lancelot","Lapu-Lapu","Layla","Leomord","Lesley","Ling","Lolita","Lukas","Lunox","Luo Yi","Lylia",
+"Marcel","Martis","Masha","Mathilda","Melissa","Minotaur","Minsitthar","Miya","Moskov",
+"Nana","Natalia","Natan","Nolan","Novaria",
+"Obsidia","Odette",
+"Paquito","Pharsa","Phoveus","Popol and Kupa",
+"Rafaela","Roger","Ruby",
+"Saber","Selena","Silvanna","Sora","Sun","Suyou",
+"Terizla","Thamuz","Tigreal",
+"Uranus",
+"Vale","Valentina","Valir","Vexana",
+"Wanwan",
+"X.Borg","Xavier",
+"Yi Sun-shin","Yin","Yu Zhong","Yve",
+"Zetian","Zhask","Zhuxin","Zilong"];
+
+const roles = {
+"Aamon":"Assassin","Akai":"Tank","Aldous":"Fighter","Alice":"Tank/Mage","Alpha":"Fighter","Alucard":"Fighter/Assassin",
+"Angela":"Support","Argus":"Fighter","Arlott":"Fighter/Assassin","Atlas":"Tank","Aulus":"Fighter/Tank","Aurora":"Mage",
+"Badang":"Fighter","Balmond":"Fighter","Bane":"Fighter/Mage","Barats":"Tank/Fighter","Barls":"Marksman/Fighter",
+"Baxia":"Tank","Beatrix":"Marksman","Belerick":"Tank","Benedetta":"Assassin/Fighter","Brody":"Marksman","Bruno":"Marksman",
+"Carmilla":"Support/Tank","Cecilion":"Mage","Chang’e":"Mage","Chip":"Support/Tank","Chou":"Fighter","Cici":"Fighter",
+"Claude":"Marksman","Clint":"Marksman","Cyclops":"Mage","Diggie":"Support","Dyrroth":"Fighter",
+"Edith":"Tank/Marksman","Esmeralda":"Tank/Mage","Estes":"Support","Eudora":"Mage",
+"Fanny":"Assassin","Faramis":"Support/Mage","Floryn":"Support","Franco":"Tank","Fredrinn":"Tank/Fighter","Freya":"Fighter",
+"Gatotkaca":"Tank/Fighter","Gloo":"Tank","Gord":"Mage","Granger":"Marksman","Grock":"Tank/Fighter","Guinevere":"Fighter/Mage","Gusion":"Assassin",
+"Hanabi":"Marksman","Hanzo":"Assassin","Harith":"Mage","Harley":"Mage/Assassin","Hayabusa":"Assassin","Helcurt":"Assassin","Hilda":"Tank/Fighter","Hylos":"Tank",
+"Irithel":"Marksman","Ixia":"Marksman",
+"Jawhead":"Fighter","Johnson":"Tank/Support","Joy":"Assassin","Julian":"Fighter/Assassin",
+"Kadita":"Mage/Assassin","Kagura":"Mage","Kaja":"Support/Fighter","Kalea":"Support/Fighter","Karina":"Assassin","Karrie":"Marksman","Khaleed":"Fighter","Khufra":"Tank","Kimmy":"Marksman/Mage",
+"Lancelot":"Assassin","Lapu-Lapu":"Fighter","Layla":"Marksman","Leomord":"Fighter","Lesley":"Marksman/Assassin","Ling":"Assassin","Lolita":"Tank/Support","Lukas":"Fighter","Lunox":"Mage","Luo Yi":"Mage","Lylia":"Mage",
+"Marcel":"Support","Martis":"Fighter","Masha":"Tank/Fighter","Mathilda":"Support/Assassin","Melissa":"Marksman","Minotaur":"Tank/Support","Minsitthar":"Fighter","Miya":"Marksman","Moskov":"Marksman",
+"Nana":"Mage/Support","Natalia":"Assassin","Natan":"Marksman","Nolan":"Assassin","Novaria":"Mage",
+"Obsidia":"Marksman","Odette":"Mage",
+"Paquito":"Fighter/Assassin","Pharsa":"Mage","Phoveus":"Fighter","Popol and Kupa":"Marksman",
+"Rafaela":"Support","Roger":"Fighter/Marksman","Ruby":"Fighter",
+"Saber":"Assassin","Selena":"Assassin/Mage","Silvanna":"Fighter","Sora":"Fighter/Assassin","Sun":"Fighter","Suyou":"Fighter/Assassin",
+"Terizla":"Fighter","Thamuz":"Fighter","Tigreal":"Tank",
+"Uranus":"Tank",
+"Vale":"Mage","Valentina":"Mage","Valir":"Mage","Vexana":"Mage",
+"Wanwan":"Marksman",
+"X.Borg":"Fighter","Xavier":"Mage",
+"Yi Sun-shin":"Marksman/Assassin","Yin":"Fighter/Assassin","Yu Zhong":"Fighter","Yve":"Mage",
+"Zetian":"Mage","Zhask":"Mage","Zhuxin":"Mage","Zilong":"Fighter/Assassin"
+};
+
+const tbody = document.querySelector("#heroTable tbody");
+
+heroes.forEach(hero => {
+    let row = document.createElement("tr");
+    row.setAttribute("data-role", roles[hero] || "Unknown");
+
+    let imgName = hero.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    row.innerHTML = `
+        <td class="heroCell">
+            <img src="images/${imgName}.png" onerror="this.src='images/default.png'">
+            <span>${hero}</span>
+        </td>
+        <td><input type="number" value="0" oninput="calculateAll()"></td>
+        <td><input type="number" value="0" oninput="calculateAll()"></td>
+        <td><input type="number" value="0" oninput="calculateAll()"></td>
+        <td><input type="number" value="0" oninput="calculateAll()"></td>
+        <td><input type="number" value="0" oninput="calculateAll()"></td>
+        <td class="pickRate">0%</td>
+        <td class="banRate">0%</td>
+        <td class="contestRate">0%</td>
+        <td class="winRate">0%</td>
+    `;
+
+    tbody.appendChild(row);
+});
+
+function calculateAll() {
+    let totalMatches = Number(document.getElementById("totalMatches").value) || 1;
+
+    document.querySelectorAll("#heroTable tbody tr").forEach(row => {
+        let inputs = row.querySelectorAll("input");
+
+        let picks = Number(inputs[1].value);
+        let bans = Number(inputs[2].value);
+        let wins = Number(inputs[3].value);
+
+        row.querySelector(".pickRate").innerText = ((picks/totalMatches)*100).toFixed(1) + "%";
+        row.querySelector(".banRate").innerText = ((bans/totalMatches)*100).toFixed(1) + "%";
+        row.querySelector(".contestRate").innerText = (((picks+bans)/totalMatches)*100).toFixed(1) + "%";
+        row.querySelector(".winRate").innerText = picks ? ((wins/picks)*100).toFixed(1) + "%" : "0%";
+    });
+}
+
+/* SORTING */
+let sortDirection = {};
+
+function sortTable(type) {
+    let rows = Array.from(document.querySelectorAll("#heroTable tbody tr"));
+
+    sortDirection[type] = !sortDirection[type];
+
+    rows.sort((a, b) => {
+        let valA = parseFloat(a.querySelector("." + type).innerText) || 0;
+        let valB = parseFloat(b.querySelector("." + type).innerText) || 0;
+
+        return sortDirection[type] ? valB - valA : valA - valB;
+    });
+
+    rows.forEach(row => tbody.appendChild(row));
+}
+
+/* FILTER */
+let currentRole = "ALL";
+
+function filterRole(role) {
+    currentRole = role;
+    applyFilters();
+}
+
+function applyFilters() {
+    let search = document.getElementById("searchBar").value.toLowerCase();
+
+    document.querySelectorAll("#heroTable tbody tr").forEach(row => {
+        let hero = row.querySelector("span").innerText.toLowerCase();
+        let role = row.getAttribute("data-role");
+
+        let matchSearch = hero.includes(search);
+        let matchRole = currentRole === "ALL" || role.toUpperCase().includes(currentRole);
+
+        row.style.display = (matchSearch && matchRole) ? "" : "none";
+    });
+}
+
+/* CSV EXPORT */
+function exportCSV() {
+    let rows = document.querySelectorAll("#heroTable tbody tr");
+    let csv = [];
+
+    let headers = Array.from(document.querySelectorAll("#heroTable thead th"))
+        .map(th => th.innerText);
+    csv.push(headers.join(","));
+
+    rows.forEach(row => {
+        let games = Number(row.querySelectorAll("input")[0].value);
+
+        if (games > 0) {
+            let data = [];
+
+            row.querySelectorAll("td").forEach(cell => {
+                let input = cell.querySelector("input");
+                data.push(input ? input.value : cell.innerText);
+            });
+
+            csv.push(data.join(","));
+        }
+    });
+
+    let blob = new Blob([csv.join("\n")], { type: "text/csv" });
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mlbb_stats.csv";
+    a.click();
+}
+
+/* DOC EXPORT */
+function exportDOC() {
+    let html = `<html><head><meta charset="UTF-8"></head><body><table border="1">`;
+
+    html += "<tr>" +
+        Array.from(document.querySelectorAll("#heroTable thead th"))
+        .map(th => `<th>${th.innerText}</th>`).join("") +
+    "</tr>";
+
+    document.querySelectorAll("#heroTable tbody tr").forEach(row => {
+        let games = Number(row.querySelectorAll("input")[0].value);
+
+        if (games > 0) {
+            html += "<tr>";
+
+            row.querySelectorAll("td").forEach(cell => {
+                let input = cell.querySelector("input");
+                html += `<td>${input ? input.value : cell.innerText}</td>`;
+            });
+
+            html += "</tr>";
+        }
+    });
+
+    html += "</table></body></html>";
+
+    let blob = new Blob([html], { type: "application/msword" });
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mlbb_stats.doc";
+    a.click();
+}
+
+</script>
+
+</body>
+</html>
